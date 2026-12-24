@@ -1,5 +1,5 @@
 // Uygulama dosyalarını telefonda tutar. Bir dosya değişince SURUM artırılmalı.
-const SURUM = 'durul-3';
+const SURUM = 'durul-4';
 const DOSYA = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
   ...['app', 'util', 'store', 'yedek', 'ui', 'nefes', 'manzara', 'grafik', 'yiyecek', 'dusunceler', 'ekran-gun', 'ekran-alis', 'ekran-beden', 'ekran-defter'].map(x => `js/${x}.js`),
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

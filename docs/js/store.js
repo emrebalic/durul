@@ -101,7 +101,11 @@ export function isaretle(id, deger, k = gunu()) {
   if (deger === undefined) delete g.al[id]; else g.al[id] = deger;
 }
 export const bagliIsaretle = (bag, k) => d.aliskanlik.filter(a => a.bag === bag && !a.arsiv).forEach(a => isaretle(a.id, true, k));
-export const gosterAd = a => a.tur === 'birak' && d.ayar.adGizli ? [...a.ad][0] + '•••' : a.ad;
+// Gizliyken addan hiçbir harf görünmez. Birden fazlaysa sıra numarası ayırt ettirir.
+export const gosterAd = a => {
+  if (a.tur !== 'birak' || !d.ayar.adGizli) return a.ad;
+  const l = birak(); return l.length > 1 ? `••• ${l.indexOf(a) + 1}` : '•••';
+};
 
 // --- Günün toplamı ---
 export const odakDk = k => (bak(k).odak || []).reduce((t, o) => t + o.dk, 0);

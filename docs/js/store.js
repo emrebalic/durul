@@ -58,7 +58,6 @@ export function kaydet() {
 export const gun = (k = gunu()) => (d.gunler[k] ??= {});
 export const bak = k => d.gunler[k] || {};
 
-export const gecerliYedek = v => !!v && typeof v === 'object' && v.v === 1 && !!v.ayar && Array.isArray(v.aliskanlik) && !!v.gunler && typeof v.gunler === 'object';
 export function degistir(veri) {
   const y = birlestir(veri);
   for (const k of Object.keys(d)) delete d[k];

@@ -1,6 +1,7 @@
 // Defter, Rapor, Ayarlar, ilk açılış
 import { $, esc, gunu, hafta, haftaBasi, kaydir, gunAdi, kisaGun, tarih, AY, sure, saat, ort, binlik, ymd, simdi } from './util.js';
-import { d, bak, kaydet, uykuDk, odakDk, kaloriTop, kazan, birak, durum, degistir, gecerliYedek, sifirla } from './store.js';
+import { d, bak, kaydet, uykuDk, odakDk, kaloriTop, kazan, birak, durum, degistir, sifirla } from './store.js';
+import { yedekCoz, EN_BUYUK } from './yedek.js';
 import { eylem, ekran, ciz, yaprak, yaprakKapat, bildir } from './ui.js';
 import { cubuk, kucukDamla } from './grafik.js';
 
@@ -106,10 +107,11 @@ eylem.yedekAl = async () => {
 };
 eylem.yedekSec = () => $('#yedekDosya').click();
 eylem._yedekOku = async dosya => {
-  let v; try { v = JSON.parse(await dosya.text()); } catch {}
-  if (!gecerliYedek(v)) return bildir('Bu dosya bir Durul yedeği değil.');
-  if (!confirm(`Yedekte ${Object.keys(v.gunler).length} gün var. Telefondaki kayıtların yerine geçsin mi?`)) return;
-  degistir(v); yaprakKapat(); ciz(); bildir('Yedek geri yüklendi.');
+  let y = null; try { if (dosya.size <= EN_BUYUK) y = yedekCoz(await dosya.text()); } catch {}
+  if (!y) return bildir('Bu dosya bir Durul yedeği değil.');
+  const { veri, atilan } = y;
+  if (!confirm(`Yedekte ${Object.keys(veri.gunler).length} gün var.${atilan ? ` ${atilan} bilgi tanınmadı, alınmayacak. Dosyayı sen almadıysan vazgeç.` : ''} Telefondaki kayıtların yerine geçsin mi?`)) return;
+  degistir(veri); yaprakKapat(); ciz(); bildir('Yedek geri yüklendi.');
 };
 eylem.hepsiniSil = () => { if (!confirm('Bütün kayıtlar silinecek ve geri getirilemez. Emin misin?')) return; sifirla(); yaprakKapat(); eylem.git({ dataset: { to: 'bugun' } }); karsila(); };
 

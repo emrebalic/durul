@@ -1,0 +1,3 @@
+# Derleme adımı yok: durul klasörü olduğu gibi yayınlanır.
+[build]
+  publish = "durul"

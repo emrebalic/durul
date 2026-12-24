@@ -80,10 +80,13 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'yedekDosya' && e.target.files[0]) { eylem._yedekOku(e.target.files[0]); e.target.value = ''; }
 });
-// Akşam adımlarında yazı bitince tamam işareti güncellensin
+// Akşam ve Ekran sekmelerinde yazı bitince işaretler ve grafik güncellensin
+const canliSekme = () => ['aksam', 'ekran'].includes(durumlar.sekme);
+// Boş yere dokununca odak ana bölümün kendisine geçer; bu, yazmanın bittiği anlamına gelir.
+const icerde = x => x !== kok && kok.contains(x);
 document.addEventListener('focusout', e => {
-  if (durumlar.sekme !== 'aksam' || kok.contains(e.relatedTarget) || !(e.target.dataset?.yaz || e.target.closest?.('[data-canli]'))) return;
-  setTimeout(() => { if (durumlar.sekme === 'aksam' && !kok.contains(document.activeElement)) ciz(); }, 60);
+  if (!canliSekme() || icerde(e.relatedTarget) || !(e.target.dataset?.yaz || e.target.closest?.('[data-canli]'))) return;
+  setTimeout(() => { if (canliSekme() && !icerde(document.activeElement)) ciz(); }, 60);
 });
 for (const id of ['#yaprak', '#nefes']) $(id).addEventListener('close', bildiriKurtar);
 $('#yaprak').addEventListener('close', () => { if (!d.kuruldu) { d.kuruldu = gunu(); kaydet(); } });

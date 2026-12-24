@@ -7,11 +7,12 @@ const bos = () => ({
   kuruldu: null,
   ayar: {
     ad: '',
-    uyku: { yat: '00:30', kalk: '08:30', hedefYat: '23:30', hedefKalk: '07:30', basla: gunu() },
+    uyku: { yat: null, kalk: null, hedefYat: '00:00', hedefKalk: '08:00', basla: gunu() }, // yat/kalk: şu anki düzen, istenirse yazılır
     ekranHedef: 240,
     kalori: null,
     odak: { is: 25, mola: 5, uzun: 15 },
     adGizli: true,
+    su: false,
     yedek: null
   },
   aliskanlik: [
@@ -23,8 +24,7 @@ const bos = () => ({
   yemek: [],
   gunler: {},
   yatis: null,
-  sayac: null,
-  dizi: null
+  sayac: null
 });
 
 function birlestir(veri) {
@@ -74,10 +74,10 @@ export function uykuDk(u) {
   if (kalk <= yat) kalk += 1440;
   return { yat, kalk, sure: kalk - yat };
 }
-// Hedefe basamak basamak iner: yatış 15, kalkış 30 dakikalık adımlarla.
+// Şu anki düzen yazıldıysa hedefe basamak basamak iner: yatış 15, kalkış 30 dakikalık adımlarla. Yazılmadıysa hedef doğrudan geçerlidir.
 export function uykuPlani() {
   const a = d.ayar.uyku;
-  const b = { yat: yatDk(a.yat), kalk: dk(a.kalk) }, h = { yat: yatDk(a.hedefYat), kalk: dk(a.hedefKalk) };
+  const kademe = !!(a.yat && a.kalk), h = { yat: yatDk(a.hedefYat), kalk: dk(a.hedefKalk) }, b = kademe ? { yat: yatDk(a.yat), kalk: dk(a.kalk) } : h;
   const toplam = Math.max(1, Math.ceil(Math.abs(b.yat - h.yat) / 15), Math.ceil(Math.abs(b.kalk - h.kalk) / 30));
   const yer = n => { const o = clamp(n / toplam, 0, 1); const y5 = x => Math.round(x / 5) * 5; return { yat: y5(b.yat + (h.yat - b.yat) * o), kalk: y5(b.kalk + (h.kalk - b.kalk) * o) }; };
   let n = 1; const gecmis = {};
@@ -86,7 +86,7 @@ export function uykuPlani() {
     const t = yer(n); gecmis[k] = { ...t, tuttu: u.yat <= t.yat + 30 && u.kalk <= t.kalk + 30 };
     if (gecmis[k].tuttu) n++;
   }
-  return { basamak: Math.min(n, toplam), toplam, bitti: n > toplam, bu: yer(n), gecmis };
+  return { kademe, basamak: Math.min(n, toplam), toplam, bitti: n > toplam, bu: yer(n), gecmis };
 }
 export const yatisHedefi = () => uykuPlani().bu.yat + 1440;           // simdiDk() ekseninde
 export const aksamBasi = () => yatisHedefi() - 60;
@@ -108,7 +108,7 @@ export const odakDk = k => (bak(k).odak || []).reduce((t, o) => t + o.dk, 0);
 export const kaloriTop = k => (bak(k).ogun || []).reduce((t, o) => t + (o.kcal || 0), 0);
 export function adimlar(k = gunu()) {
   const g = bak(k), isler = g.isler || [];
-  const l = [!!g.uyku?.kalk, ...(isler.length ? isler.map(i => !!i.bitti) : [false]), ...kazan().map(a => g.al?.[a.id] === true), !!g.ogun?.length, !!g.kapandi];
+  const l = [!!g.uyku?.kalk, ...isler.map(i => !!i.bitti), ...kazan().map(a => g.al?.[a.id] === true), !!(g.abur || g.ogun?.length), !!g.kapandi];
   const biten = l.filter(Boolean).length;
   return { biten, toplam: l.length, oran: biten / l.length, kalan: l.length - biten };
 }

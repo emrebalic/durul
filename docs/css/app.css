@@ -98,6 +98,11 @@ input::placeholder, textarea::placeholder { color: var(--ikincil); opacity: .85;
 .simdi p { margin-top: 6px; font-size: 16px; color: #BFD3E0; }
 .simdi .dugme { margin-top: 16px; background: var(--gunes); color: #2B2413; }
 
+/* Vakti gelince görünen sakin satır (Bugün) */
+.haber { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.haber p { flex: 1; min-width: 0; }
+.haber .dugme { flex: none; }
+
 /* Satırlar */
 .satirlar > li { display: flex; align-items: center; gap: 12px; min-height: 54px; border-bottom: 1px solid var(--cizgi); }
 .satirlar > li:last-child { border-bottom: 0; }

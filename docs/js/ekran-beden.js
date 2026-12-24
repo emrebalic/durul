@@ -1,6 +1,6 @@
 // Beslenme ve Ekran
-import { $, esc, gunu, sonGunler, simdiDk, sure, saat, uid, binlik, ort, gunAdi, saatYaz } from './util.js';
-import { d, gun, bak, kaydet, kaloriTop, uykuPlani, yatisHedefi, an } from './store.js';
+import { $, esc, gunu, hafta, sonGunler, simdiDk, sure, uid, binlik, ort, gunAdi, kisaGun } from './util.js';
+import { d, gun, bak, kaydet, kaloriTop, uykuPlani } from './store.js';
 import { eylem, ekran, ciz, yaprak, yaprakKapat, bildir } from './ui.js';
 import { cubuk, cizgi } from './grafik.js';
 import { YIYECEK } from './yiyecek.js';
@@ -9,24 +9,46 @@ const OGUN = { kahvalti: 'Kahvaltı', ogle: 'Öğle', aksam: 'Akşam', ara: 'Ara
 let ogunSec = null;
 const varsayilan = () => { const s = simdiDk(), k = uykuPlani().bu.kalk; return s < k + 120 ? 'kahvalti' : s < 17 * 60 ? 'ogle' : s < 22 * 60 ? 'aksam' : 'ara'; };
 
+// Abur cubur: günde tek soru. abur 'yok' ya da 'var', aburNe isteğe bağlı ayrıntı.
+const ABUR = { tatli: 'Çikolata, tatlı', cips: 'Cips', hamur: 'Hamur işi', fast: 'Fast food', icecek: 'Şekerli içecek' };
+export const aburYazi = g => g.abur === 'yok' ? 'abur cubur yok' : g.abur ? 'abur cubur var' : '';
+export const aburSecimi = k => {
+  const g = bak(k), b = (v, a) => `<button aria-pressed="${g.abur === v}" data-act="aburSec" data-gun="${k}" data-v="${v}">${a}</button>`;
+  return `<div class="secim">${b('yok', 'Yemedim')}${b('var', 'Yedim')}</div>${g.abur === 'var' ? `<p class="etiket" id="et-ab" style="margin-top:16px">Ne vardı? (istersen)</p><div class="secim" role="group" aria-labelledby="et-ab">${Object.entries(ABUR).map(([n, a]) => `<button aria-pressed="${!!g.aburNe?.includes(n)}" data-act="aburNe" data-gun="${k}" data-v="${n}">${a}</button>`).join('')}</div>` : ''}`;
+};
+function aburYaz(k, v) { const g = gun(k); if (v) g.abur = v; else delete g.abur; if (v !== 'var') delete g.aburNe; kaydet(); ciz(); }
+eylem.aburSec = el => {
+  const { gun: k, v } = el.dataset, ayni = bak(k).abur === v; aburYaz(k, ayni ? null : v);
+  if (!ayni) bildir(v === 'yok' ? 'Güzel. Bedenin bunu fark eder.' : 'Yazdığın için sağ ol. Bir atıştırma günü bozmaz.');
+};
+eylem.aburNe = el => { const g = gun(el.dataset.gun), l = g.aburNe || [], v = el.dataset.v; g.aburNe = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; kaydet(); ciz(); };
+eylem.aburGun = el => { const k = el.dataset.gun, s = bak(k).abur; aburYaz(k, s === 'yok' ? 'var' : s ? null : 'yok'); };
+function aburBolumu(b) {
+  const s30 = sonGunler(30).map(k => bak(k).abur).filter(Boolean), yok = s30.filter(x => x === 'yok').length;
+  return `<section class="bolum"><h2>Bugün abur cubur yedin mi?</h2><div>${aburSecimi(b)}</div>
+    <div class="gunluk-iz" style="margin-top:18px">${hafta(b).map(k => { const s = bak(k).abur; return `<button ${k > b ? 'disabled' : ''} class="${s === 'yok' ? 'oldu' : s ? 'olmadi' : ''} ${k === b ? 'bugun' : ''}" data-act="aburGun" data-gun="${k}" aria-label="${gunAdi(k)}: ${s === 'yok' ? 'yemedin' : s ? 'yedin' : 'boş'}"><i></i>${kisaGun(k)}</button>`; }).join('')}</div>
+    <p class="kucuk" style="margin-top:8px">${yok ? `Son 30 günde yazdığın ${s30.length} günün ${yok} tanesinde yemedin.` : s30.length ? `Son 30 günde ${s30.length} gün yazdın. Görmek de bir adım.` : 'Dolu halka yemediğin gün, kesik halka yediğin gün.'}</p></section>`;
+}
+
 ekran.beslenme = {
   html() {
     const b = gunu(), g = bak(b), l = g.ogun || [], t = kaloriTop(b), h = d.ayar.kalori, bilinmeyen = l.filter(o => o.kcal == null).length;
-    const yazan = Object.keys(d.gunler).filter(k => d.gunler[k].ogun?.length).length;
+    const yazan = Object.keys(d.gunler).some(k => d.gunler[k].ogun?.length);
     const kilo = Object.keys(d.gunler).sort().filter(k => d.gunler[k].kilo).map(k => [k, d.gunler[k].kilo]);
     const ogunler = Object.entries(OGUN).map(([k, ad]) => {
       const o = l.filter(x => x.ne === k);
       return o.length ? `<section class="bolum"><h2>${ad}</h2><ul class="satirlar">${o.map(x => `<li><span class="genis">${esc(x.ad)}</span><span class="deger">${x.kcal == null ? '' : binlik(x.kcal)}</span><button class="sil" data-act="ogunSil" data-id="${x.id}" aria-label="${esc(x.ad)} kaydını sil">×</button></li>`).join('')}</ul></section>` : '';
     }).join('');
     const damla = i => `<button aria-pressed="${i < (g.su || 0)}" data-act="su" data-n="${i + 1}" aria-label="${i + 1} bardak"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 2.500C8 9 4 13.500 4 19a8 8 0 0 0 16 0c0-5.500-4-10-8-16.500z"/></svg></button>`;
-    return `<header class="bas"><h1>Beslenme</h1><p>${h ? 'Hedef bir çizgi, bir duvar değil.' : yazan < 7 ? 'İlk hafta hedef yok. Yalnızca ne yediğini yaz, gerisi sonra.' : 'Bir haftadır yazıyorsun. İstersen artık bir hedef koyabilirsin.'}</p></header>
-      <section class="bolum"><p class="buyuk">${binlik(t)} kcal</p>
+    return `<header class="bas"><h1>Beslenme</h1><p>${h ? 'Hedef bir çizgi, bir duvar değil.' : 'Günde tek soru yeter. İstersen yediklerini de yaz.'}</p></header>
+      ${aburBolumu(b)}
+      <section class="bolum"><h2>Yediklerin</h2>${l.length ? `<p class="buyuk">${binlik(t)} kcal</p>` : '<p class="kucuk">Yazmak zorunda değilsin. Yazarsan kalorisi de toplanır.</p>'}
         ${h ? `<div class="terazi" role="img" aria-label="Hedefin yüzde ${Math.round(t / h * 100)} kadarı"><i style="width:${Math.min(100, t / h * 100)}%"></i></div><p class="kucuk" style="margin-top:8px">${t <= h ? `${binlik(h)} hedefine ${binlik(h - t)} var.` : `${binlik(h)} hedefinin ${binlik(t - h)} üstünde. Yarın yeniden başlarsın.`}</p>` : ''}
         ${bilinmeyen ? `<p class="kucuk" style="margin-top:4px">${bilinmeyen} kaydın kalorisi yazılmadı.</p>` : ''}
         <div class="dugmeler"><button class="dugme" data-act="ogunEkle">Öğün ekle</button></div></section>
       ${ogunler}
-      <section class="bolum"><div class="bolum-bas"><h2>Su</h2><span class="kucuk">${g.su || 0} bardak</span></div><div class="damlalar">${Array.from({ length: Math.max(8, (g.su || 0) + (g.su >= 8 ? 1 : 0)) }, (_, i) => damla(i)).join('')}</div></section>
-      <section class="bolum"><h2>Son yedi gün</h2>${cubuk({ gunler: sonGunler(7), deger: k => kaloriTop(k) || null, yaz: v => binlik(v) + ' kcal', hedef: h, hedefYazi: h ? 'hedef' : '' })}</section>
+      ${d.ayar.su ? `<section class="bolum"><div class="bolum-bas"><h2>Su</h2><span class="kucuk">${g.su || 0} bardak</span></div><div class="damlalar">${Array.from({ length: Math.max(8, (g.su || 0) + (g.su >= 8 ? 1 : 0)) }, (_, i) => damla(i)).join('')}</div></section>` : ''}
+      ${yazan ? `<section class="bolum"><h2>Son yedi günün kalorisi</h2>${cubuk({ gunler: sonGunler(7), deger: k => kaloriTop(k) || null, yaz: v => binlik(v) + ' kcal', hedef: h, hedefYazi: h ? 'hedef' : '' })}</section>` : ''}
       <section class="bolum"><div class="bolum-bas"><h2>Kilo</h2><button class="metin-dugme" data-act="kiloEkle">Yaz</button></div>${kilo.length > 1 ? cizgi(kilo.slice(-16), 'kg') : ''}<p class="kucuk">${kilo.length === 1 ? `${kilo[0][1].toLocaleString('tr-TR')} kg, ${gunAdi(kilo[0][0])}. İkinci kayıttan sonra çizgi başlar.` : kilo.length ? 'Günlük iniş çıkış normaldir, çizginin yönüne bak.' : 'Haftada bir, aynı saatte tartılmak yeter.'}</p></section>
       <section class="bolum"><button class="metin-dugme" data-act="kaloriAyar">${h ? 'Kalori hedefini değiştir' : 'Kalori hedefi koy'}</button><p class="kucuk">Listedeki kaloriler yaklaşıktır.</p></section>`;
   }
@@ -67,54 +89,17 @@ eylem.kaloriYaz = (f, v) => {
   d.ayar.kalori = v.k.trim() ? n : null; kaydet(); yaprakKapat(); ciz();
 };
 
-// --- Ekran ve dizi ---
-const ds = { soz: 2, dk: 45 };
-const bitisi = (n, m) => simdiDk() + n * m;
+// --- Ekran ---
+export const ekranGir = e => `<form class="ikili" data-canli="ekranSure"><div class="alan"><label for="es">Saat</label><input id="es" name="sa" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${e != null ? Math.floor(e / 60) : ''}" placeholder="0"></div><div class="alan"><label for="ed">Dakika</label><input id="ed" name="dk" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${e != null ? e % 60 : ''}" placeholder="0"></div></form>`;
 ekran.ekran = {
   html() {
-    const b = gunu(), e = bak(b).ekran, h = d.ayar.ekranHedef, l7 = sonGunler(7).map(k => bak(k).ekran).filter(x => x != null), z = d.dizi;
-    const gecmis = sonGunler(14).flatMap(k => (bak(k).dizi || []).map(x => [k, x])).reverse().slice(0, 6);
-    return `<header class="bas"><h1>Ekran</h1><p>${e == null ? 'Bugünün toplamını akşam kapanışında yazacaksın.' : e <= h ? `Bugün ${sure(e)}. Hedefinin içindesin.` : `Bugün ${sure(e)}. Yazman bile farkında olmaktır.`}</p></header>
-      <section class="bolum"><h2>Dizi seansı</h2>${z ? diziAcik(z) : diziKur()}</section>
+    const b = gunu(), e = bak(b).ekran, h = d.ayar.ekranHedef, l7 = sonGunler(7).map(k => bak(k).ekran).filter(x => x != null);
+    return `<header class="bas"><h1>Ekran</h1><p>${e == null ? 'Gün sonunda tek bir sayı yaz, yeter.' : e <= h ? `Bugün ${sure(e)}. Hedefinin içindesin.` : `Bugün ${sure(e)}. Yazman bile farkında olmaktır.`}</p></header>
+      <section class="bolum"><h2>Bugünkü ekran süren</h2>${ekranGir(e)}<p class="kucuk" style="margin-top:10px">iPhone’da Ayarlar, Ekran Süresi yolundan bakabilirsin. Yazdığın an kaydedilir.</p></section>
       <section class="simdi"><h2>Elin telefona mı gidiyor?</h2><p>Kaydırmaya başlamadan önce üç dakika bekle. İstek yükselir, kırılır, geçer.</p><button class="dugme" data-act="dalga">Dalga geçsin</button></section>
-      <section class="bolum"><div class="bolum-bas"><h2>Son on dört gün</h2><button class="metin-dugme" data-act="ekranYaz">Bugünü yaz</button></div>${l7.length ? `<p class="kucuk">7 günde ortalama ${sure(ort(l7))}</p>` : ''}${cubuk({ gunler: sonGunler(14), deger: k => bak(k).ekran ?? null, yaz: sure, hedef: h, hedefYazi: `hedef ${sure(h)}` })}<button class="metin-dugme" data-act="ekranHedef">Hedefi değiştir</button></section>
-      ${gecmis.length ? `<section class="bolum"><h2>Son seanslar</h2><ul class="satirlar">${gecmis.map(([k, x]) => `<li><span class="genis">${gunAdi(k)}</span><span class="deger">${x.izlenen} bölüm, sözün ${x.soz}</span></li>`).join('')}</ul></section>` : ''}`;
+      <section class="bolum"><h2>Son on dört gün</h2>${l7.length ? `<p class="kucuk">7 günde ortalama ${sure(ort(l7))}</p>` : ''}${cubuk({ gunler: sonGunler(14), deger: k => bak(k).ekran ?? null, yaz: sure, hedef: h, hedefYazi: `hedef ${sure(h)}` })}<button class="metin-dugme" data-act="ekranHedef">Hedefi değiştir</button></section>`;
   }
 };
-function diziKur() {
-  const s = bitisi(ds.soz, ds.dk), y = yatisHedefi(), gec = s > y - 60;
-  const kac = (alan, l) => l.map(n => `<button aria-pressed="${ds[alan] === n}" data-act="diziSec" data-alan="${alan}" data-v="${n}">${n}</button>`).join('');
-  return `<p class="kucuk">Başlamadan karar ver, bölüm bitince karar vermek zor.</p>
-    <p class="etiket" id="et-b" style="margin-top:16px">Kaç bölüm?</p><div class="secim" role="group" aria-labelledby="et-b">${kac('soz', [1, 2, 3, 4])}</div>
-    <p class="etiket" id="et-d" style="margin-top:16px">Bir bölüm kaç dakika?</p><div class="secim" role="group" aria-labelledby="et-d">${kac('dk', [25, 45, 60, 120])}</div>
-    <p style="margin-top:16px">${saat(s)} gibi biter. ${gec ? `Yatış hedefin ${saat(y)}, araya kapanış sığmıyor.` : `Yatış hedefin ${saat(y)}, vaktin var.`}</p>
-    <div class="dugmeler"><button class="dugme" data-act="diziBasla">${ds.soz} bölüm, sonra kapatıyorum</button></div>`;
-}
-function diziAcik(z) {
-  const bitti = z.izlenen >= z.soz;
-  return `<p class="buyuk">${z.izlenen} / ${z.soz} bölüm</p><p class="kucuk" style="margin-top:6px">${bitti ? 'Kendine verdiğin söz bu kadardı. İstersen burada kapat.' : `${saatYaz(new Date(z.bas))} gibi başladın. Her bölümün sonunda buraya dön.`}</p>
-    <div class="dugmeler">${bitti ? '<button class="dugme" data-act="diziBitir">Kapattım</button><button class="dugme hafif" data-act="diziUzat">Bir bölüm daha</button>' : '<button class="dugme hafif" data-act="diziBitir">Erken kapattım</button><button class="dugme" data-act="diziBolum">Bir bölüm bitti</button>'}</div>`;
-}
-eylem.diziSec = el => { ds[el.dataset.alan] = +el.dataset.v; ciz(); };
-eylem.diziBasla = () => { d.dizi = { soz: ds.soz, ilk: ds.soz, dk: ds.dk, izlenen: 0, bas: an() }; kaydet(); ciz(); bildir('İyi seyirler. Bölüm bitince görüşürüz.'); };
-eylem.diziBolum = () => { d.dizi.izlenen++; kaydet(); ciz(); };
-eylem.diziBitir = () => {
-  const z = d.dizi, g = gun(gunu(new Date(z.bas)));
-  (g.dizi ??= []).push({ soz: z.ilk, izlenen: z.izlenen, dk: z.dk }); d.dizi = null; kaydet(); ciz();
-  bildir(z.izlenen <= z.ilk ? 'Sözünü tuttun. Güzel.' : 'Kapattın ya, önemli olan bu.');
-};
-eylem.diziUzat = () => {
-  yaprak('Bir nefeslik ara', `<p>Bir bölüm daha izlersen ${saat(bitisi(1, d.dizi.dk))} olur. Yatış hedefin ${saat(yatisHedefi())}.</p><p class="kucuk" style="margin-top:10px">Bunu gerçekten istiyor musun, yoksa sadece sıradaki bölüm mü başladı?</p><div class="dugmeler"><button class="dugme" data-act="diziBitirYaprak">Kapatıyorum</button><button class="dugme hafif sayi" data-act="diziUzatOnay" id="uzat" disabled>Bekle (15)</button></div>`);
-  let n = 15;
-  const t = setInterval(() => {
-    const u = $('#uzat'); if (!u) return clearInterval(t);
-    if (--n > 0) u.textContent = `Bekle (${n})`; else { u.disabled = false; u.textContent = 'Bilerek devam'; clearInterval(t); }
-  }, 1000);
-};
-eylem.diziBitirYaprak = () => { yaprakKapat(); eylem.diziBitir(); };
-eylem.diziUzatOnay = () => { d.dizi.soz++; kaydet(); yaprakKapat(); ciz(); };
 const ikiSayi = (v, f, ek) => `<form data-form="${f}"><div class="ikili"><div class="alan"><label for="sa1">Saat</label><input id="sa1" name="sa" inputmode="numeric" maxlength="2" value="${v == null ? '' : Math.floor(v / 60)}" placeholder="0"></div><div class="alan"><label for="dk1">Dakika</label><input id="dk1" name="dk" inputmode="numeric" maxlength="2" value="${v == null ? '' : v % 60}" placeholder="0"></div></div><p class="kucuk" style="margin-top:12px">${ek}</p><div class="dugmeler"><button class="dugme">Kaydet</button></div></form>`;
-eylem.ekranYaz = () => yaprak('Bugünkü ekran süren', ikiSayi(bak(gunu()).ekran, 'ekranKaydet', 'iPhone’da Ayarlar, Ekran Süresi yolundan bakabilirsin.'));
-eylem.ekranKaydet = (f, v) => { eylem.ekranSure(v); yaprakKapat(); ciz(); };
 eylem.ekranHedef = () => yaprak('Günlük ekran hedefi', ikiSayi(d.ayar.ekranHedef, 'ekranHedefYaz', 'Şu anki ortalamandan yarım saat az, iyi bir ilk hedeftir.'));
 eylem.ekranHedefYaz = (f, v) => { const m = (parseInt(v.sa, 10) || 0) * 60 + (parseInt(v.dk, 10) || 0); if (m < 15 || m > 1440) return bildir('15 dakika ile 24 saat arasında bir süre yaz.'); d.ayar.ekranHedef = m; kaydet(); yaprakKapat(); ciz(); };

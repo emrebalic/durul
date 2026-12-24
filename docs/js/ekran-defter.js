@@ -63,10 +63,12 @@ ekran.rapor = {
     ];
     const or = (f, g) => { const v = g.map(f).filter(x => x != null); return v.length ? ort(v) : null; };
     const u1 = or(ST[0][1], hf), u0 = or(ST[0][1], on), e1 = or(ST[1][1], hf), e0 = or(ST[1][1], on);
-    const o1 = hf.reduce((t, k) => t + odakDk(k), 0), dl = hf.reduce((t, k) => t + (bak(k).dalga || 0), 0), ozet = [];
+    const o1 = hf.reduce((t, k) => t + odakDk(k), 0), dl = hf.reduce((t, k) => t + (bak(k).dalga || 0), 0), ab = hf.map(k => bak(k).abur).filter(Boolean), ozet = [];
     if (o1) ozet.push(`Toplam ${sure(o1)} odaklandın.`);
     if (e1 != null && e0 != null && Math.abs(e1 - e0) >= 5) ozet.push(`Ekran süren önceki haftaya göre günde ${sure(Math.abs(e1 - e0))} ${e1 < e0 ? 'azaldı' : 'arttı'}.`);
     if (u1 != null && u0 != null && Math.abs(u1 - u0) >= 10) ozet.push(`Uykun gecede ${sure(Math.abs(u1 - u0))} ${u1 < u0 ? 'kısaldı' : 'uzadı'}.`);
+    const temiz = ab.filter(x => x === 'yok').length;
+    if (ab.length) ozet.push(temiz ? `Yazdığın ${ab.length} günün ${temiz} tanesinde abur cubur yemedin.` : `Abur cuburu ${ab.length} gün yazdın. Görmek de bir adım.`);
     if (dl) ozet.push(`${dl} dalganın geçmesini bekledin.`);
     const bs = haftaBasi(kaydir(b, -28)), g35 = Array.from({ length: 35 }, (_, i) => kaydir(bs, i)), bg = baglar();
     const kat = ([n, f, y, h]) => {
@@ -88,14 +90,14 @@ eylem.raporTablo = () => { tablo = !tablo; ciz(); };
 
 // --- Ayarlar ve yedek ---
 eylem.ayarlar = () => yaprak('Ayarlar', `<form data-form="ayarYaz"><div class="alan"><label for="ad">Sana nasıl sesleneyim?</label><input id="ad" name="ad" maxlength="30" autocomplete="off" value="${esc(d.ayar.ad)}" placeholder="Boş kalabilir"></div>
-    <div class="ikili" style="margin-top:16px"><div class="alan"><label for="pi">Pomodoro (dk)</label><input id="pi" name="is" inputmode="numeric" maxlength="3" value="${d.ayar.odak.is}"></div><div class="alan"><label for="pm">Mola (dk)</label><input id="pm" name="mola" inputmode="numeric" maxlength="2" value="${d.ayar.odak.mola}"></div></div><div class="dugmeler"><button class="dugme">Kaydet</button></div></form>
+    <div class="ikili" style="margin-top:16px"><div class="alan"><label for="pi">Pomodoro (dk)</label><input id="pi" name="is" inputmode="numeric" maxlength="3" value="${d.ayar.odak.is}"></div><div class="alan"><label for="pm">Mola (dk)</label><input id="pm" name="mola" inputmode="numeric" maxlength="2" value="${d.ayar.odak.mola}"></div></div><label class="anahtar" style="margin-top:14px"><input type="checkbox" name="su" ${d.ayar.su ? 'checked' : ''}>Beslenme’de su takibi olsun</label><div class="dugmeler"><button class="dugme">Kaydet</button></div></form>
   <section class="bolum"><h2>Hedefler</h2><ul class="satirlar"><li><button class="satir-dugme" data-act="uykuAyar"><span>Uyku saatleri</span><span class="deger">${d.ayar.uyku.hedefYat} / ${d.ayar.uyku.hedefKalk}</span></button></li><li><button class="satir-dugme" data-act="ekranHedef"><span>Ekran süresi</span><span class="deger">${sure(d.ayar.ekranHedef)}</span></button></li><li><button class="satir-dugme" data-act="kaloriAyar"><span>Kalori</span><span class="deger">${d.ayar.kalori ? binlik(d.ayar.kalori) : 'yok'}</span></button></li></ul></section>
   <section class="bolum"><h2>Yedek</h2><p class="kucuk">Bütün kayıtların yalnızca bu telefonda. Uygulamayı ana ekrandan silersen kayıtlar da gider. ${d.ayar.yedek ? `Son yedek: ${gunAdi(d.ayar.yedek)}.` : 'Henüz yedek almadın.'} Yedek dosyası şifresizdir, günlüğünü de içerir.</p><div class="dugmeler"><button class="dugme hafif" data-act="yedekAl">Yedek al</button><button class="dugme hafif" data-act="yedekSec">Geri yükle</button></div><input type="file" id="yedekDosya" accept="application/json,.json" hidden></section>
   <section class="bolum"><button class="metin-dugme" data-act="hepsiniSil">Bütün kayıtları sil</button></section>`);
 eylem.ayarYaz = (f, v) => {
   const i = parseInt(v.is, 10), m = parseInt(v.mola, 10);
   if (!(i >= 5 && i <= 180 && m >= 1 && m <= 60)) return bildir('Pomodoro 5 ile 180, mola 1 ile 60 dakika arasında olmalı.');
-  d.ayar.ad = v.ad.trim(); d.ayar.odak.is = i; d.ayar.odak.mola = m; kaydet(); yaprakKapat(); ciz(); bildir('Ayarlar kaydedildi.');
+  d.ayar.ad = v.ad.trim(); d.ayar.odak.is = i; d.ayar.odak.mola = m; d.ayar.su = !!v.su; kaydet(); yaprakKapat(); ciz(); bildir('Ayarlar kaydedildi.');
 };
 eylem.yedekAl = async () => {
   const ad = `durul-yedek-${ymd(simdi())}.json`, dosya = new File([JSON.stringify(d)], ad, { type: 'application/json' });
@@ -116,9 +118,7 @@ eylem._yedekOku = async dosya => {
 eylem.hepsiniSil = () => { if (!confirm('Bütün kayıtlar silinecek ve geri getirilemez. Emin misin?')) return; sifirla(); yaprakKapat(); eylem.git({ dataset: { to: 'bugun' } }); karsila(); };
 
 export function karsila() {
-  const t = (n, e) => `<div class="alan"><label for="k-${n}">${e}</label><input type="time" id="k-${n}" name="${n}" required></div>`;
-  yaprak('Hoş geldin', `<p>Burası senin suyun. Günü tamamladıkça durulur. Başlamak için birkaç bilgi yeter, hepsini sonra değiştirebilirsin.</p>
-    <form data-form="karsilaYaz" style="margin-top:18px"><div class="alan"><label for="k-ad">Sana nasıl sesleneyim?</label><input id="k-ad" name="ad" maxlength="30" autocomplete="off" placeholder="Boş kalabilir"></div>
-    <h3 style="margin-top:20px">Şu an genelde</h3><div class="ikili" style="margin-top:8px">${t('yat', 'Yatış')}${t('kalk', 'Kalkış')}</div><h3 style="margin-top:20px">Varmak istediğin</h3><div class="ikili" style="margin-top:8px">${t('hedefYat', 'Yatış')}${t('hedefKalk', 'Kalkış')}</div><div class="dugmeler"><button class="dugme">Başla</button></div></form>`);
+  yaprak('Hoş geldin', `<p>Burası senin suyun. Günü tamamladıkça durulur.</p>
+    <form data-form="karsilaYaz" style="margin-top:18px"><div class="alan"><label for="k-ad">Sana nasıl sesleneyim?</label><input id="k-ad" name="ad" maxlength="30" autocomplete="off" placeholder="Boş kalabilir"></div><div class="dugmeler"><button class="dugme">Başla</button></div></form>`);
 }
-eylem.karsilaYaz = (f, v) => { d.ayar.ad = v.ad.trim(); eylem.uykuAyarYaz(f, v); if (!$('#yaprak').open) { d.kuruldu = gunu(); kaydet(); } };
+eylem.karsilaYaz = (f, v) => { d.ayar.ad = v.ad.trim(); d.kuruldu = gunu(); kaydet(); yaprakKapat(); ciz(); };

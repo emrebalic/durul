@@ -54,8 +54,10 @@ export function yedekCoz(metin) {
     isler: liste(kur({ id: kimlik, ad: yazi(140), bitti: evet }, ['id', 'ad'])),
     odak: liste(kur({ id: kimlik, tur: TUR, konu, dk: tam(1, 1e5), saat }, ['id', 'tur', 'dk'])),
     ogun: liste(kur({ id: kimlik, ne: biri('kahvalti', 'ogle', 'aksam', 'ara'), ad: yazi(80), kcal }, ['id', 'ne', 'ad'])),
+    // Eski sürümün dizi seansları: artık gösterilmez ama eski yedekler uyarısız açılsın
     dizi: liste(kur({ soz: tam(0, 999), izlenen: tam(0, 999), dk: tam(1, 600) }, ['soz', 'izlenen'])),
     al: harita(kimlik, biri(true, 'olmadi')),
+    abur: biri('yok', 'var'), aburNe: liste(biri('tatli', 'cips', 'hamur', 'fast', 'icecek')),
     ekran: tam(0, 1440), su: tam(0, 100), med: tam(0, 1e4), dalga: tam(0, 1e4), kilo: sayi(25, 350), kapandi: an,
     ogrendim: yazi(5e5), gunluk: yazi(5e5)
   });
@@ -64,10 +66,10 @@ export function yedekCoz(metin) {
     kuruldu: bosya(gunAnahtari),
     ayar: kur({
       ad: yazi(30, true),
-      uyku: kur({ yat: saat, kalk: saat, hedefYat: saat, hedefKalk: saat, basla: gunAnahtari }),
+      uyku: kur({ yat: bosya(saat), kalk: bosya(saat), hedefYat: saat, hedefKalk: saat, basla: gunAnahtari }),
       ekranHedef: tam(15, 1440), kalori: bosya(tam(1200, 99999)),
       odak: kur({ is: tam(5, 180), mola: tam(1, 60), uzun: tam(1, 60) }),
-      adGizli: evet, yedek: bosya(gunAnahtari)
+      adGizli: evet, su: evet, yedek: bosya(gunAnahtari)
     }),
     aliskanlik: liste(kur({ id: kimlik, ad: yazi(60), tur: biri('kazan', 'birak'), bag: TUR, arsiv: evet }, ['id', 'ad', 'tur'])),
     sinav: liste(kur({ id: kimlik, ad: yazi(60), tarih: gunAnahtari }, ['id', 'ad', 'tarih'])),
